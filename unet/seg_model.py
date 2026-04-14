@@ -2,10 +2,11 @@ import tensorflow as tf
 from tensorflow.keras.layers import (Conv2D, MaxPooling2D,  UpSampling2D, BatchNormalization, Activation, Concatenate, SpatialDropout2D)
 
 class UNet_SegBlock(tf.keras.layers.Layer):
-    def __init__(self, filters, kwargs):
+    def __init__(self, filters, kwargs={}):
         super().__init__()
+        self.filters = filters
         activation = kwargs.copy().pop('activation', None)
-        if activation is None: activation = 'relu'
+        if kwargs is None: activation = 'relu'
         self.conv1 = Conv2D(filters, (3,3), **kwargs)
         self.bn1 = BatchNormalization()
         self.act1 = Activation(activation)
@@ -24,11 +25,13 @@ class UNet_SegBlock(tf.keras.layers.Layer):
 
     def get_config(self):
         config = super().get_config()
+        config.update({'filters': self.filters})
         return config 
 
 class UNet_UpConv(tf.keras.layers.Layer):
-    def __init__(self, filters, kwargs):
+    def __init__(self, filters, kwargs={}):
         super().__init__()
+        self.filters = filters
         self.up1 = UpSampling2D((2,2))
         self.conv1 = Conv2D(filters, (2,2), **kwargs)
 
@@ -39,17 +42,25 @@ class UNet_UpConv(tf.keras.layers.Layer):
 
     def get_config(self):
         config = super().get_config()
+        config.update({'filters': self.filters})
         return config 
 
 class UNet(tf.keras.layers.Layer):
-    def __init__(self, output_maps, output_act='softmax', activation='relu', 
-                 kernel_initializer='HeNormal', bias_initializer='zeros', dropout=None,
-                 kernel_regularizer=None, bias_regularizer=None, activity_regularizer=None, 
+    def __init__(self, output_maps, 
+                 output_act='softmax', 
+                 activation='relu', 
+                 kernel_initializer='HeNormal', 
+                 bias_initializer='zeros', 
+                 dropout=None,
+                 kernel_regularizer=None, 
+                 bias_regularizer=None, 
+                 activity_regularizer=None, 
                  **kwargs):
         param = locals()
         param['padding'] = 'same'
         for i in ('__class__', 'output_maps', 'self', 'kwargs', 'output_act', 'dropout'): 
             param.pop(i)
+
         super().__init__()
         self.output_maps = output_maps
 
@@ -124,8 +135,7 @@ class UNet(tf.keras.layers.Layer):
         
         ### Bottleneck ###
         x = self.btn(x)
-        if self.use_dropout:
-            x = self.dropout(x)
+        if self.use_dropout: x = self.dropout(x)
 
         ### Decoder ###
         # 1st step
@@ -151,4 +161,5 @@ class UNet(tf.keras.layers.Layer):
 
     def get_config(self):
         config = super().get_config()
+        config.update({"output_maps": self.output_maps})
         return config 
